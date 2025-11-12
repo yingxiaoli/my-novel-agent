@@ -1,0 +1,7 @@
+name = "my-novel-agent"
+compatibility_date = "2025-02-14"
+pages_build_output_dir = ".cloudflare"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+MASTRA_OUTLINE_MODEL = "openai/gpt-4o-mini"
