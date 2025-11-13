@@ -5,4 +5,4 @@ compatibility_flags = ["nodejs_compat"]
 
 [vars]
 MASTRA_OUTLINE_MODEL = "openai/gpt-4o-mini"
-ALLOWED_ORIGIN = "http://novelAgent.liyingtest.online"
+ALLOWED_ORIGIN = "https://novelagent.liyingtest.online"
