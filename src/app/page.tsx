@@ -77,6 +77,10 @@ const quickPrompts: QuickPrompt[] = [
 const formatNow = () =>
   new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
+const OUTLINE_ENDPOINT =
+  process.env.NEXT_PUBLIC_OUTLINE_ENDPOINT ||
+  "http://127.0.0.1:8787/outline";
+
 export default function Home() {
   const [messages, setMessages] = useState<Message[]>(initialMessages);
   const [input, setInput] = useState("");
@@ -122,7 +126,7 @@ export default function Home() {
     setIsThinking(true);
 
     try {
-      const response = await fetch("/api/outline", {
+      const response = await fetch(OUTLINE_ENDPOINT, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

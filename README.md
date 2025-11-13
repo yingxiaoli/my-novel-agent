@@ -1,93 +1,112 @@
 ## Nebula Outline Workspace
 
-AI chat体验，允许用户挑选/输入关键词，并通过 Mastra Agent 生成约 500 字的中文小说大纲。前端与 API 均基于同一个 Next.js App Router 工程，可直接部署到 Cloudflare Pages（Functions 提供后端能力）。
+Nebula Outline 现在拆分成“纯前端 UI”与“独立 Agent Worker”两部分构建：
 
-## 运行前置
+- **前端**：Next.js App Router 项目，负责关键词输入和聊天体验，可部署到任意静态/SSR 平台（示例脚本继续面向 Cloudflare Pages）。
+- **后端**：Cloudflare Worker 托管的 Mastra Agent，仅暴露一个 `/outline` 接口，负责调用 LLM 并返回 ~500 字小说大纲。
+- 两者通过 `NEXT_PUBLIC_OUTLINE_ENDPOINT` 变量解耦，前端只需请求 Worker URL。
 
-- Node.js 18+
-- npm 10+
-- 可用的 LLM API Key（默认使用 `openai/gpt-4o-mini`）
-
-## 安装依赖
-
-```bash
-npm install
-```
+---
 
 ## 环境变量
 
-在 `.env.local`（本地）或 Cloudflare Secrets 中设置：
+### 前端 (`.env.local` / 部署平台的公开变量)
 
 | 变量名 | 必需 | 说明 |
 | --- | --- | --- |
-| `OPENAI_API_KEY` | ✅ | 用于调用默认模型 `openai/gpt-4o-mini`（或你在 `MASTRA_OUTLINE_MODEL` 中配置的其他模型） |
-| `MASTRA_OUTLINE_MODEL` | ⛔️ | 可选，覆盖默认模型字符串，示例：`moonshotai/kimi-k2-turbo-preview` |
+| `NEXT_PUBLIC_OUTLINE_ENDPOINT` | ✅ | Worker 完整 URL（本地默认 `http://127.0.0.1:8787/outline`，线上填 Workers 自定义域名或 `*.workers.dev`）。 |
 
-> Cloudflare Pages/Workers 中的 `vars` 用于设置公开的字符串（如默认模型）。密钥请使用 `wrangler secret put ...`。
+> ⚠️ `NEXT_PUBLIC_*` 变量会被打包到前端，可公开。
+
+### Worker (`worker/wrangler.toml` + `wrangler secret`)
+
+| 变量名 | 类型 | 必需 | 说明 |
+| --- | --- | --- | --- |
+| `OPENAI_API_KEY` | Secret | ✅ | 调用默认模型所需的 API Key。 |
+| `MASTRA_OUTLINE_MODEL` | Var/Secret | ⛔️ | 可覆盖默认模型字符串，示例：`moonshotai/kimi-k2-turbo-preview`。 |
+| `ALLOWED_ORIGIN` | Var | ⛔️ | CORS 允许的 Origin，默认 `*`，部署后可设置为前端站点域名。 |
+
+> 使用 `npx wrangler secret put OPENAI_API_KEY --config worker/wrangler.toml` 设置密钥，公开字符串可直接写入 `worker/wrangler.toml` 的 `[vars]` 区块或 Dashboard。
+
+---
 
 ## 本地开发
 
-```bash
-npm run dev
-```
+1. **启动 Worker**
+   ```bash
+   npm run worker:dev
+   ```
+   Wrangler 默认监听 `http://127.0.0.1:8787/outline`，并读取来自 `worker/wrangler.toml` + 本地 `wrangler secret` 的变量。
 
-打开 <http://localhost:3000> 体验界面。所有 API 路由（如 `/api/outline`）在本地会通过 Next.js 自带的 Node 运行时执行。
+2. **配置前端变量**
+   ```bash
+   echo "NEXT_PUBLIC_OUTLINE_ENDPOINT=http://127.0.0.1:8787/outline" > .env.local
+   ```
 
-## Cloudflare 部署
+3. **启动前端**
+   ```bash
+   npm run dev
+   ```
+   访问 <http://localhost:3000>，所有提纲请求都会直接命中本地 Worker。
 
-Cloudflare Pages 的 Functions 负责编译后的前端与 API。我们使用 `@cloudflare/next-on-pages` 完成构建、`wrangler` 负责预览与部署。
+---
 
-### 1. 构建
+## 构建与部署
 
-```bash
-npm run cf:build
-```
+### 前端（Cloudflare Pages 示例）
 
-该命令会在 `.cloudflare/` 目录生成可部署产物（包含 `_worker.js` 与静态资源）。
+1. 构建产物：
+   ```bash
+   npm run cf:build
+   ```
+2. 本地 Pages 预览：
+   ```bash
+   npm run cf:dev
+   ```
+3. 部署到 Cloudflare Pages：
+   ```bash
+   npm run cf:deploy
+   ```
+4. 在 Pages ▶️ Settings ▶️ Variables 中设置 `NEXT_PUBLIC_OUTLINE_ENDPOINT`，值为 Worker 的公网地址（例如 `https://nebula-worker.workers.dev/outline`）。
 
-### 2. 本地 Cloudflare 预览
+### Worker（Cloudflare Worker）
 
-```bash
-npm run cf:dev
-```
+1. 写入 Secrets / Vars：
+   ```bash
+   npx wrangler secret put OPENAI_API_KEY --config worker/wrangler.toml
+   # 可选：覆盖模型
+   npx wrangler secret put MASTRA_OUTLINE_MODEL --config worker/wrangler.toml
+   # 可选：限制跨域
+   npx wrangler secret put ALLOWED_ORIGIN --config worker/wrangler.toml
+   ```
+2. 本地调试：
+   ```bash
+   npm run worker:dev
+   ```
+3. 部署：
+   ```bash
+   npm run worker:deploy
+   ```
 
-`wrangler pages dev ./.cloudflare` 会模拟 Cloudflare 运行环境（启用 `nodejs_compat` 以支持 Mastra 所需的 Node API）。
+部署完成后，Worker 会暴露 `POST /outline`（支持 `OPTIONS` 预检），前端无需再次发布即可切换到新的 Worker Endpoint。
 
-### 3. 部署到 Cloudflare Pages
-
-```bash
-# 首次或更新 Secret
-npx wrangler secret put OPENAI_API_KEY
-
-# 可选：覆盖默认模型
-npx wrangler secret put MASTRA_OUTLINE_MODEL
-
-# 部署
-npm run cf:deploy
-```
-
-脚本会先执行 `cf:build`，随后通过 `wrangler pages deploy` 将 `.cloudflare` 目录上传。部署成功后，前端页面与 `/api/outline` 均运行在 Cloudflare 的同一个 Pages 项目中。
-
-### 4. Cloudflare Dashboard 设置
-
-1. 新建 Pages 项目 → 选择 “Direct Upload” 模式。
-2. 运行 `npm run cf:deploy` 输出的 `Project Name`/`Deployment ID` 会自动与该项目关联。
-3. 在 Pages → Settings → Variables 中新增：
-   - `OPENAI_API_KEY`（使用 “Add secret”）
-   - 可选：`MASTRA_OUTLINE_MODEL`
-4. 如果使用自定义域名，照常在 Pages 中绑定即可。
+---
 
 ## 常用 npm script
 
 | Script | 作用 |
 | --- | --- |
-| `npm run dev` | Next.js 本地开发 |
-| `npm run lint` | ESLint 检查 |
-| `npm run cf:build` | 生成 Cloudflare Pages 部署包 |
-| `npm run cf:dev` | Cloudflare 本地预览 |
-| `npm run cf:deploy` | 构建并部署到 Cloudflare Pages |
+| `npm run dev` | 前端本地开发（需要已启动的 Worker）。 |
+| `npm run lint` | ESLint 检查。 |
+| `npm run build` | 前端 `next build`。 |
+| `npm run cf:*` | 仍用于 Cloudflare Pages 构建/预览/部署前端静态资源。 |
+| `npm run worker:dev` | 使用 `wrangler dev` 运行 Agent Worker。 |
+| `npm run worker:deploy` | 将 Worker 发布到 Cloudflare。 |
+
+---
 
 ## 说明
 
-- `wrangler.toml` 中已启用 `nodejs_compat`，确保 Mastra、OpenAI SDK 等 Node 依赖在 Cloudflare Functions 内可以使用。
-- 如果需要切换模型供应商，只需调整 `MASTRA_OUTLINE_MODEL` 并在 Cloudflare Secrets 中提供对应的 API Key。
+- Worker 运行在 `nodejs_compat` 模式，可完整复用 Mastra Agent、`parseKeywords` 与 `buildOutlinePrompt` 等逻辑。
+- 所有 UI 侧的关键词解析仍在浏览器执行，但最终请求由 Worker 统一处理，便于扩缩容或迁移到其他平台。
+- 如果需要切换到不同模型或 LLM 服务，只需在 Worker 端调整 `MASTRA_OUTLINE_MODEL` 并提供对应的 API Key。

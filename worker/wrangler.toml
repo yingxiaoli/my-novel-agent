@@ -1,0 +1,8 @@
+name = "nebula-outline-worker"
+main = "src/index.ts"
+compatibility_date = "2025-11-13"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+MASTRA_OUTLINE_MODEL = "openai/gpt-4o-mini"
+ALLOWED_ORIGIN = "http://novelAgent.liyingtest.online"

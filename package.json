@@ -3,13 +3,15 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev ",
-    "build": "next build ",
+    "dev": "next dev",
+    "build": "next build",
     "start": "next start",
     "lint": "eslint",
     "cf:build": "npx @cloudflare/next-on-pages --outdir ./.cloudflare",
     "cf:dev": "npm run cf:build && npx wrangler pages dev ./.cloudflare",
-    "cf:deploy": "npm run cf:build && npx wrangler pages deploy ./.cloudflare"
+    "cf:deploy": "npm run cf:build && npx wrangler pages deploy ./.cloudflare",
+    "worker:dev": "npx wrangler dev --config worker/wrangler.toml",
+    "worker:deploy": "npx wrangler deploy --config worker/wrangler.toml"
   },
   "dependencies": {
     "buffer": "^6.0.3",

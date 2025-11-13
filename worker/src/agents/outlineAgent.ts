@@ -26,20 +26,24 @@ const outlineInstructions = `
 篇幅控制：预计 xxx 字
 `.trim();
 
-const defaultModel =
-  process.env.MASTRA_OUTLINE_MODEL?.trim() || "openai/gpt-4o-mini";
+const FALLBACK_MODEL = "openai/gpt-4o-mini";
 
-const createAgent = () =>
+const resolveModel = (override?: string) =>
+  override?.trim() ||
+  process.env.MASTRA_OUTLINE_MODEL?.trim() ||
+  FALLBACK_MODEL;
+
+export const createOutlineAgent = (modelOverride?: string) =>
   new Agent({
     name: "nebula-outline-agent",
     description: "Generate ~500字的中文小说大纲",
     instructions: outlineInstructions,
-    model: defaultModel,
+    model: resolveModel(modelOverride),
     maxRetries: 1,
   });
 
 export const outlineAgent =
-  globalForAgent.nebulaOutlineAgent ?? createAgent();
+  globalForAgent.nebulaOutlineAgent ?? createOutlineAgent();
 
 if (process.env.NODE_ENV !== "production") {
   globalForAgent.nebulaOutlineAgent = outlineAgent;
