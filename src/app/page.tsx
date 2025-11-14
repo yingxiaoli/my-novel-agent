@@ -171,7 +171,13 @@ export default function Home() {
     event.preventDefault();
     await pushMessage(input);
   };
-
+  
+  const handleKeyPress = (e: React.KeyboardEvent) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      pushMessage(input);
+    }
+  };
   return (
     <div className="min-h-screen bg-slate-50 py-12 text-slate-900">
       <div className="mx-auto flex max-w-6xl flex-col gap-8 px-4 lg:flex-row">
@@ -204,7 +210,7 @@ export default function Home() {
               </div>
             </div>
             <div className="border-t border-slate-100 bg-white px-6 py-4 text-xs text-slate-500">
-              以上输出为示例，接入真实 API 后即可实时生成 500 字小说大纲
+              以上输出为示例，现在输入你的关键词或者选择右侧关键词样例，即可实时生成 500 字小说大纲
             </div>
           </div>
 
@@ -221,6 +227,7 @@ export default function Home() {
                 name="prompt"
                 rows={2}
                 value={input}
+                onKeyPress={handleKeyPress}
                 onChange={(event) => setInput(event.target.value)}
                 placeholder="输入或选择 3-5 个关键词，例如：日落、潜水艇、误传的预言。"
                 className="w-full resize-none rounded-2xl border border-transparent bg-slate-50 px-4 py-3 text-base text-slate-900 outline-none placeholder:text-slate-400 focus:border-violet-400/60 focus:bg-white"
@@ -249,8 +256,6 @@ export default function Home() {
             </div>
             <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-slate-500">
               <span>Shift + Enter 换行</span>
-              <span className="h-1 w-1 rounded-full bg-slate-300" />
-              <span>⌘ + K 清空上下文</span>
             </div>
           </form>
         </section>
